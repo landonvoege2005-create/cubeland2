@@ -1,0 +1,55 @@
+; Cubeland vertex shader
+; Transforms block vertices, passes texture coords, applies face shading
+; and computes a distance fog factor (stored in the colour's alpha).
+
+.fvec projection[4], modelView[4]
+.fvec fogParams          ; x = -1/(end-start), y = end/(end-start)
+
+.constf consts(0.0, 1.0, 0.0, 0.0)
+.alias  zeros consts.xxxx
+.alias  ones  consts.yyyy
+
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+
+.alias inpos   v0
+.alias intex   v1
+.alias inshade v2
+
+.proc main
+	; r0 = (inpos.xyz, 1)
+	mov r0.xyz, inpos
+	mov r0.w,   ones
+
+	; r1 = modelView * r0  (view space)
+	dp4 r1.x, modelView[0], r0
+	dp4 r1.y, modelView[1], r0
+	dp4 r1.z, modelView[2], r0
+	dp4 r1.w, modelView[3], r0
+
+	; outpos = projection * r1
+	dp4 outpos.x, projection[0], r1
+	dp4 outpos.y, projection[1], r1
+	dp4 outpos.z, projection[2], r1
+	dp4 outpos.w, projection[3], r1
+
+	mov outtc0, intex
+
+	; distance from the eye
+	dp3 r3.x, r1, r1
+	rsq r3.x, r3.x
+	rcp r3.x, r3.x
+
+	; fog = clamp(dist * fogParams.x + fogParams.y, 0, 1)   (1 = clear, 0 = sky)
+	; (uniforms/constants go in the first source operand)
+	mul r3.x, fogParams.xxxx, r3.xxxx
+	add r3.x, fogParams.yyyy, r3.xxxx
+	max r3.x, zeros, r3.xxxx
+	min r3.x, ones, r3.xxxx
+
+	mov r2.xyz, inshade.xxxx
+	mov r2.w,   r3.xxxx
+	mov outclr, r2
+	end
+.end
